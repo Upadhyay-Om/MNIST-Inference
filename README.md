@@ -1,10 +1,12 @@
 # Mini MNIST Inference Engine
 
-A small, dependency-free C++17 MLP inference engine with a Python export pipeline. The Python script creates a fixed-random MNIST model, exports weights/reference data, and the C++ engine runs the forward pass and checks numerical parity against PyTorch logits.
+A small C++17 MLP inference engine with a Python/PyTorch training pipeline. `py/train.py` trains a 784→256→128→10 MLP on MNIST, exports raw weights and reference logits, and the C++ engine runs the forward pass and checks numerical parity against PyTorch.
 
 ## Project Structure
 
-- `py/export.py` — exports model weights, manifest, and MNIST reference data
+- `py/train.py` — trains the MLP and exports weights, manifest, and reference data
+- `py/plot_train.py` — plots loss/accuracy curves from `model/train_metrics.csv`
+- `py/export.py` — optional quick export of an untrained random model
 - `cpp/engine.cpp` — C++ inference engine (forward pass + parity check)
 - `model/` — exported weights (`*.bin`) and `model.txt` manifest
 - `model/ref/` — reference inputs/logits/labels for validation
@@ -12,26 +14,44 @@ A small, dependency-free C++17 MLP inference engine with a Python export pipelin
 
 ## Model
 
-3-layer MLP (randomly initialized, `torch.manual_seed(0)`, not trained):
+3-layer MLP trained on MNIST:
 
 `784 -> 256 -> ReLU -> 128 -> ReLU -> 10`
 
 ## Usage
 
-### 1. Export model and reference data
+### 1. Install Python dependencies
 
 ```bash
-python py/export.py
+pip install -r requirements.txt
 ```
 
-### 2. Build the C++ engine
+### 2. Train and export
+
+```bash
+python py/train.py
+```
+
+This writes `model/*.bin`, `model/model.txt`, `model/ref/*`, and `model/train_metrics.csv`.
+
+If you only need a quick untrained model, run `python py/export.py` instead.
+
+### 3. Plot training curves
+
+```bash
+python py/plot_train.py
+```
+
+Writes `model/train_curves.png`.
+
+### 4. Build the C++ engine
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ```
 
-### 3. Run parity check
+### 5. Run parity check
 
 ```bash
 ./cpp/engine model/model.txt model/ref
