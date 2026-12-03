@@ -1,0 +1,7 @@
+version 1
+input 784
+linear w1.bin b1.bin 256 784
+relu
+linear w2.bin b2.bin 128 256
+relu
+linear w3.bin b3.bin 10 128
