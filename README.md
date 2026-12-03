@@ -18,6 +18,8 @@ A small C++17 MLP inference engine with a Python/PyTorch training pipeline. `py/
 
 `784 -> 256 -> ReLU -> 128 -> ReLU -> 10`
 
+![Training loss and test accuracy](model/train_curves.png)
+
 ## Usage
 
 ### 1. Install Python dependencies
