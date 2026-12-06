@@ -1,13 +1,3 @@
-"""Plot C++ vs PyTorch benchmark results.
-
-Reads model/bench.csv (from ./cpp/engine bench model/model.txt),
-model/bench_1t.csv (from OMP_NUM_THREADS=1 ./cpp/engine bench model/model.txt),
-and model/bench_torch.csv (from python py/bench_torch.py), then writes
-model/bench_latency.png and model/bench_throughput.png.
-
-Run: python py/plot_bench.py
-"""
-
 import csv
 from pathlib import Path
 

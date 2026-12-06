@@ -1,11 +1,3 @@
-"""PyTorch CPU baseline for the 784 -> 256 -> 128 -> 10 MLP.
-
-Loads the same raw float32 weights as the C++ engine, benchmarks the same
-batch sizes, and writes model/bench_torch.csv.
-
-Run: python py/bench_torch.py
-"""
-
 import csv
 import time
 from pathlib import Path
