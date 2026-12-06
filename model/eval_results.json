@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-12-04T18:19:59+00:00",
+  "commit": "4ab03c5",
+  "cpu": "AMD Ryzen 5 5625U with Radeon Graphics",
+  "torch_version": "2.12.0+cu130",
+  "torch_threads": 1,
+  "accuracy": {
+    "correct": 9775,
+    "total": 10000,
+    "value": 0.9775
+  },
+  "export_parity": {
+    "max_abs_diff": 0.0,
+    "mean_abs_diff": 0.0,
+    "argmax_matches": 1000,
+    "total": 1000,
+    "accuracy_on_ref": 0.9779999852180481
+  },
+  "cpp_parity": {
+    "max_abs_diff": 4.29153e-06,
+    "argmax_matches": 1000,
+    "exit_code": 0,
+    "seconds_1000_images": 0.022641686999122612,
+    "output": "max |diff| vs pytorch: 4.29153e-06\nargmax matches: 1000/1000"
+  },
+  "latency_ms_pytorch": {
+    "1": 0.05183799839869607,
+    "32": 0.2204669999628095,
+    "1000": 5.683830999259953
+  }
+}
