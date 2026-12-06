@@ -29,7 +29,7 @@ struct Tensor {
     float at(int r, int c) const { return data[(size_t)r * cols + c]; }
 };
 
-// Loads raw little-endian float32 data with no header; file size must match rows*cols.
+// Raw little-endian float32, no header; size must match rows*cols.
 Tensor load_f32(const std::string& path, int rows, int cols) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open: " + path);
@@ -75,8 +75,7 @@ Tensor embedding(const Tensor& w, const std::vector<int>& indices) {
     return y;
 }
 
-// Linear: y[m, o] = sum_i x[m, i] * w[o, i] + b[o]  (X * W^T + b)
-// w shape is (out, in), b shape is (out, 1).
+// Linear: y = x * w^T + b, with w (out, in) and b (out, 1).
 Tensor linear(const Tensor& x, const Tensor& w, const Tensor& b) {
     if (x.cols != w.cols || b.rows != w.rows) throw std::runtime_error("linear: shape mismatch");
 
@@ -91,6 +90,7 @@ Tensor linear(const Tensor& x, const Tensor& w, const Tensor& b) {
         const float* xrow = &x.data[(size_t)m * in_dim];
         for (int o = 0; o < out_dim; ++o) {
             const float* wrow = &w.data[(size_t)o * in_dim];
+            // Eight independent sums keep the CPU pipeline busy.
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             float a4 = 0.0f, a5 = 0.0f, a6 = 0.0f, a7 = 0.0f;
             int i = 0;
@@ -112,8 +112,7 @@ Tensor linear(const Tensor& x, const Tensor& w, const Tensor& b) {
     return y;
 }
 
-// Softmax per row: y_i = exp(x_i - max(x)) / sum_j exp(x_j - max(x))
-// max subtraction is important for numerical stability.
+// Softmax per row; subtract max for numerical stability.
 Tensor softmax(const Tensor& x) {
     Tensor y(x.rows, x.cols);
     
@@ -132,8 +131,7 @@ Tensor softmax(const Tensor& x) {
     return y;
 }
 
-// LayerNorm per row: y_i = (x_i - mean) / sqrt(variance + epsilon) * gamma_i + beta_i
-// mean/variance are computed over the row; epsilon prevents divide-by-zero.
+// LayerNorm per row: (x - mean) / sqrt(var + eps) * gamma + beta.
 Tensor layernorm(const Tensor& x, const Tensor& gamma, const Tensor& beta, float eps) {
     Tensor y(x.rows, x.cols);
     
@@ -156,8 +154,7 @@ Tensor layernorm(const Tensor& x, const Tensor& gamma, const Tensor& beta, float
     return y;
 }
 
-// GELU (exact): y_i = 0.5 * x_i * (1 + erf(x_i / sqrt(2)))
-// erf is the Gauss error function; 1/sqrt(2) scales x for that formula.
+// GELU (exact): 0.5 * x * (1 + erf(x / sqrt(2))).
 Tensor gelu(const Tensor& x) {
     Tensor y(x.rows, x.cols);
     for (size_t i = 0; i < x.data.size(); ++i) {
@@ -168,7 +165,7 @@ Tensor gelu(const Tensor& x) {
 }
 
 struct Layer {
-    std::string op;  // "linear" or "relu" in v1 manifest
+    std::string op; // "linear" or "relu"
     Tensor w, b;
 };
 
@@ -219,31 +216,39 @@ Tensor forward(const std::vector<Layer>& layers, const Tensor& x) {
 // Benchmark
 // ---------------------------------------------------------------------------
 
+// Consumed by touch_output() so the compiler can't discard inference work.
 volatile float g_bench_sink = 0.0f;
 
+// Small deterministic RNG; same seed = same inputs.
 struct BenchRng {
     std::uint32_t state;
     explicit BenchRng(std::uint32_t seed) : state(seed) {}
     float next() {
+        // linear congruential generator (LCG)
+        // LCG: X = (1664525 * X + 1013904223) mod 2^32.
         state = state * 1664525u + 1013904223u;
+        // Top 24 bits scaled by 2^-24 give a float in [0, 1).
         return static_cast<float>(state >> 8) * (1.0f / 16777216.0f);
     }
 };
 
+// Read a sample of outputs so the forward pass can't be optimized away.
 void touch_output(const Tensor& t) {
-    for (std::size_t i = 0; i < t.data.size(); i += 97) {
+    // 97 is arbitrary; any stride works, we just need to read some outputs.
+    for (std::size_t i = 0; i < t.data.size(); i += 97)
         g_bench_sink = g_bench_sink + t.data[i];
-    }
 }
 
 void run_bench(const std::string& manifest) {
-    const std::vector<Layer> layers = load_model(manifest);
+    const std::vector<Layer> layers = load_model(manifest); // load before timing
 
+    // Write next to the manifest: bench.csv, or bench_1t.csv for one thread.
     std::string dir = manifest;
     const std::size_t slash = dir.find_last_of('/');
     dir = (slash == std::string::npos) ? std::string() : dir.substr(0, slash + 1);
     std::string csv_name = "bench.csv";
 #ifdef _OPENMP
+    // OMP_NUM_THREADS=1 -> bench_1t.csv, so the plot gets a 1-thread curve.
     if (omp_get_max_threads() == 1) csv_name = "bench_1t.csv";
 #endif
     const std::string csv_path = dir + csv_name;
@@ -254,28 +259,34 @@ void run_bench(const std::string& manifest) {
 
     const int batches[] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024};
     std::cout << "batch   best_ms     images/sec\n";
+
     for (int batch : batches) {
+        // Synthetic input: batch images, 28x28 = 784 floats each.
         Tensor input(batch, 784);
         BenchRng rng(0x12345678u + static_cast<std::uint32_t>(batch));
         for (float& value : input.data) value = rng.next();
 
+        // Warm caches, allocator, and OpenMP threads; not timed.
         for (int i = 0; i < 3; ++i) {
             const Tensor out = forward(layers, input);
             touch_output(out);
         }
 
+        // Time 10 forward passes; keep the fastest.
         double best_ms = std::numeric_limits<double>::infinity();
         for (int i = 0; i < 10; ++i) {
             const auto start = std::chrono::steady_clock::now();
             const Tensor out = forward(layers, input);
             const auto stop = std::chrono::steady_clock::now();
-            touch_output(out);
+            touch_output(out); // after stop: excluded from timing
             const double ms =
                 std::chrono::duration<double, std::milli>(stop - start).count();
             if (ms < best_ms) best_ms = ms;
         }
 
+        // Throughput = images / seconds = batch * 1000 / ms.
         const double images_per_sec = static_cast<double>(batch) * 1000.0 / best_ms;
+
         csv << batch << "," << std::fixed << std::setprecision(6) << best_ms << ","
             << images_per_sec << "\n";
         std::cout << std::left << std::setw(8) << batch << std::setw(12)
@@ -290,7 +301,6 @@ void run_bench(const std::string& manifest) {
 #endif
     std::cout << "wrote " << csv_path << "\n";
 }
-
 }
 
 int main(int argc, char** argv) {
@@ -312,6 +322,7 @@ int main(int argc, char** argv) {
 
         float max_diff = 0.0f;
         int same_argmax = 0;
+        // Compare C++ logits and argmax against the reference.
         for (int r = 0; r < 1000; ++r) {
             int a = 0, b = 0;
             for (int c = 0; c < 10; ++c) {
