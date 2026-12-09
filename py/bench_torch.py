@@ -7,7 +7,7 @@ from torch import nn
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "model"
-OUT_CSV = MODEL_DIR / "bench_torch.csv"
+OUT_CSV = MODEL_DIR / "csv" / "bench_torch.csv"
 
 BATCH_SIZES = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024]
 WARMUP = 3

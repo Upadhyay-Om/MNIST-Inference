@@ -10,8 +10,8 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "model"
-CSV_PATH = MODEL_DIR / "train_metrics.csv"
-OUT_PATH = MODEL_DIR / "train_curves.png"
+CSV_PATH = MODEL_DIR / "csv" / "train_metrics.csv"
+OUT_PATH = MODEL_DIR / "images" / "train_curves.png"
 
 if not CSV_PATH.is_file():
     raise SystemExit(f"missing {CSV_PATH}; run: python py/train.py first")
@@ -42,5 +42,6 @@ ax_acc.set_ylim(0, 1)
 ax_acc.grid(True, alpha=0.3)
 
 fig.tight_layout()
+OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(OUT_PATH, dpi=150)
 print(f"wrote {OUT_PATH}")

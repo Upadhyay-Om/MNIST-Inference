@@ -11,11 +11,11 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "model"
-CPP_CSV = MODEL_DIR / "bench.csv"
-CPP_1T_CSV = MODEL_DIR / "bench_1t.csv"
-TORCH_CSV = MODEL_DIR / "bench_torch.csv"
-LATENCY_PNG = MODEL_DIR / "bench_latency.png"
-THROUGHPUT_PNG = MODEL_DIR / "bench_throughput.png"
+CPP_CSV = MODEL_DIR / "csv" / "bench.csv"
+CPP_1T_CSV = MODEL_DIR / "csv" / "bench_1t.csv"
+TORCH_CSV = MODEL_DIR / "csv" / "bench_torch.csv"
+LATENCY_PNG = MODEL_DIR / "images" / "bench_latency.png"
+THROUGHPUT_PNG = MODEL_DIR / "images" / "bench_throughput.png"
 
 
 def read_csv(path: Path, required: list[str], producer: str) -> list[dict[str, str]]:
@@ -110,6 +110,7 @@ def main() -> None:
     ax.grid(True, which="both", alpha=0.3)
     ax.legend()
     fig.tight_layout()
+    LATENCY_PNG.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(LATENCY_PNG, dpi=150)
     plt.close(fig)
 
@@ -149,6 +150,7 @@ def main() -> None:
     ax.grid(True, which="both", alpha=0.3)
     ax.legend()
     fig.tight_layout()
+    THROUGHPUT_PNG.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(THROUGHPUT_PNG, dpi=150)
     plt.close(fig)
 

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 MODEL_DIR = ROOT / "model"
 REF_DIR = MODEL_DIR / "ref"
+CSV_DIR = MODEL_DIR / "csv"
 
 EPOCHS = 5           # full passes over the training set
 BATCH_SIZE = 128     # images per weight update
@@ -18,6 +19,7 @@ LR = 1e-3            # learning rate
 
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 REF_DIR.mkdir(parents=True, exist_ok=True)
+CSV_DIR.mkdir(parents=True, exist_ok=True)
 
 torch.manual_seed(0)  # same init and batch order every run
 
@@ -85,7 +87,7 @@ for epoch in range(1, EPOCHS + 1):
     )
     print(f"epoch {epoch}/{EPOCHS}  loss={avg_loss:.4f}  test_accuracy={accuracy:.4f}")
 
-with (MODEL_DIR / "train_metrics.csv").open("w", newline="") as f:
+with (CSV_DIR / "train_metrics.csv").open("w", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=["epoch", "train_loss", "test_accuracy"])
     writer.writeheader()
     writer.writerows(metrics)
@@ -128,6 +130,6 @@ save_tensor(logits1000, REF_DIR / "logits1000.bin")
 )
 
 print(f"final test accuracy: {metrics[-1]['test_accuracy']:.4f}")
-print(f"wrote {MODEL_DIR / 'train_metrics.csv'}")
+print(f"wrote {CSV_DIR / 'train_metrics.csv'}")
 print("exported model weights, model.txt, and model/ref/*")
 print("run: ./cpp/engine model/model.txt model/ref")

@@ -5,14 +5,16 @@ A small C++17 MLP inference engine with a Python/PyTorch training pipeline. `py/
 ## Project Structure
 
 - `py/train.py` — trains the MLP and exports weights, manifest, and reference data
-- `py/plot_train.py` — plots loss/accuracy curves from `model/train_metrics.csv`
+- `py/plot_train.py` — plots loss/accuracy curves from `model/csv/train_metrics.csv`
 - `py/eval.py` — measures test accuracy, export/C++ parity, and latency; writes `model/eval_results.json`
 - `py/bench_torch.py` — PyTorch CPU baseline for the benchmark
 - `py/plot_bench.py` — plots C++ vs PyTorch latency/throughput
-- `py/export.py` — optional quick export of an untrained random model
+- `py/plot_kernels.py` — plots the four C++ kernels against PyTorch
 - `cpp/engine.cpp` — C++ inference engine (forward pass + parity check)
 - `model/` — exported weights (`*.bin`) and `model.txt` manifest
 - `model/ref/` — reference inputs/logits/labels for validation
+- `model/csv/` — generated benchmark metrics
+- `model/images/` — generated plots
 - `CMakeLists.txt` — build and `parity_check` test config
 
 ## Model
@@ -21,7 +23,7 @@ A small C++17 MLP inference engine with a Python/PyTorch training pipeline. `py/
 
 `784 -> 256 -> ReLU -> 128 -> ReLU -> 10`
 
-![Training loss and test accuracy](model/train_curves.png)
+![Training loss and test accuracy](model/images/train_curves.png)
 
 ## Usage
 
@@ -37,9 +39,7 @@ pip install -r requirements.txt
 python py/train.py
 ```
 
-This writes `model/*.bin`, `model/model.txt`, `model/ref/*`, and `model/train_metrics.csv`.
-
-If you only need a quick untrained model, run `python py/export.py` instead.
+This writes `model/*.bin`, `model/model.txt`, `model/ref/*`, and `model/csv/train_metrics.csv`.
 
 ### 3. Plot training curves
 
@@ -47,7 +47,7 @@ If you only need a quick untrained model, run `python py/export.py` instead.
 python py/plot_train.py
 ```
 
-Writes `model/train_curves.png`.
+Writes `model/images/train_curves.png`.
 
 ### 4. Build the C++ engine
 
@@ -83,7 +83,18 @@ python py/bench_torch.py
 python py/plot_bench.py
 ```
 
-Writes `model/bench.csv`, `model/bench_1t.csv`, `model/bench_torch.csv`, `model/bench_latency.png`, and `model/bench_throughput.png`.
+Writes `model/csv/bench.csv`, `model/csv/bench_1t.csv`, `model/csv/bench_torch.csv`, `model/images/bench_latency.png`, and `model/images/bench_throughput.png`.
+
+### 8. Kernel comparison plots
+
+```bash
+OMP_NUM_THREADS=1 ./cpp/engine kernels model/model.txt model/ref
+OMP_NUM_THREADS=6 ./cpp/engine kernels model/model.txt model/ref
+python py/bench_torch.py
+python py/plot_kernels.py
+```
+
+Writes `model/csv/kernels_1t.csv`, `model/csv/kernels_6t.csv`, `model/images/kernels_1t.png`, and `model/images/kernels_6t.png`.
 
 ## Results
 
@@ -106,8 +117,16 @@ See **Benchmark results** below for per-forward C++ vs PyTorch latency.
 
 ## Benchmark results
 
-![Latency vs batch size](model/bench_latency.png)
+![Latency vs batch size](model/images/bench_latency.png)
 
-![Throughput vs batch size](model/bench_throughput.png)
+![Throughput vs batch size](model/images/bench_throughput.png)
 
 The C++ engine uses `-O3 -march=native`, an 8-accumulator matmul, and OpenMP. It uses 12 threads by default; PyTorch uses 6. The dashed 1-thread lines are the like-for-like single-thread comparison. At batch 1 the C++ engine is faster; at batch 1024 PyTorch's tuned BLAS is still ahead.
+
+## Kernel comparison
+
+![1-thread kernel latency](model/images/kernels_1t.png)
+
+![6-thread kernel latency](model/images/kernels_6t.png)
+
+The `fast` kernel is closest to PyTorch. The `naive`, `blocked`, and `packed` kernels are learning baselines; the first two are much slower at large batches, and `packed` is second best.
