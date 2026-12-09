@@ -18,13 +18,13 @@
 
 ## Next 3 actions
 
-1. Create `cpp/gemm_bench.cpp` with naive, `ikj`, and blocked versions.
+1. Add a standalone GEMM benchmark mode inside `cpp/engine.cpp` with naive, `ikj`, and blocked versions.
 2. Tune block sizes and integrate the blocked path for `batch >= 8`.
 3. Re-run parity, eval, benchmark, and plots.
 
 ## Phase 1 — Finish the performance story (2–3 days)
 
-- [ ] Create `cpp/gemm_bench.cpp`
+- [ ] Add a standalone GEMM benchmark mode in `cpp/engine.cpp`
   - [ ] Naive `ijk`
   - [ ] `ikj`
   - [ ] Cache-blocked `ikj`
