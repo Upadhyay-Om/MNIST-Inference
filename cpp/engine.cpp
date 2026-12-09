@@ -112,6 +112,34 @@ Tensor linear(const Tensor& x, const Tensor& w, const Tensor& b) {
     return y;
 }
 
+void linear_gemm(const float *A, const float *W, const float *bias, float *C)
+{
+    const int M = 1024; // Batch size
+    const int N = 256;  // Output neurons
+    const int K = 784;  // Input features
+
+    for (int i = 0; i < M; i++)
+    {
+
+        const float *a = A + i * K;
+
+        for (int j = 0; j < N; j++)
+        {
+
+            const float *w = W + j * K;
+
+            float sum = 0.0f;
+
+            for (int k = 0; k < K; k++)
+            {
+                sum += a[k] * w[k];
+            }
+
+            C[i * N + j] = sum + bias[j];
+        }
+    }
+}
+
 // Softmax per row; subtract max for numerical stability.
 Tensor softmax(const Tensor& x) {
     Tensor y(x.rows, x.cols);
